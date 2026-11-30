@@ -1,0 +1,27 @@
+{
+  "status": "terminee",
+  "code": "code du prof, sans correction (entraînement d'origine)",
+  "optimizer": "Adam",
+  "batch_size": 1000,
+  "max_epochs": 200,
+  "early_stopping": 20,
+  "history": null,
+  "legal_move_ratio": null,
+  "win_ratio": null,
+  "test_results": null,
+  "id": "LSTM_v0",
+  "model": "LSTM",
+  "version": "v0",
+  "n_params": 107584,
+  "lr": 0.005,
+  "len_samples": 5,
+  "best_epoch": 141,
+  "best_metrics": {
+    "train_acc": 0.3934,
+    "train_loss": 3.794,
+    "dev_acc": 0.2191,
+    "dev_loss": 3.9655
+  },
+  "best_model_path": "models/LSTM_v0/model_141.pt",
+  "conclusion": "Baseline du prof. Chiffres recalculés avec eval_avant.py ; forte différence train/dev (39,3 % contre 21,9 %) : surapprentissage. Courbes non enregistrées. Loss avec double softmax (A2)."
+}

@@ -88,9 +88,9 @@ class CustomDatasetMany(Dataset):
                 is_black_winner=isBlackWinner(game_log[1][-1],last_board_state)
                 for sm_idx in range(30):
                     if is_black_winner:
-                        end_move=2*sm_idx
-                    else:
                         end_move=2*sm_idx+1
+                    else:
+                        end_move=2*sm_idx
                         
                     if end_move+1 >= self.len_samples:
                         features=game_log[0][end_move-self.len_samples+1:
@@ -124,9 +124,9 @@ class CustomDatasetMany(Dataset):
                 is_black_winner=isBlackWinner(game_log[1][-1],last_board_state)
                 for sm_idx in range(30):
                     if is_black_winner:
-                        end_move=2*sm_idx
-                    else:
                         end_move=2*sm_idx+1
+                    else:
+                        end_move=2*sm_idx
                     self.samples[idx]=SampleManager(gm_name,
                                                     self.h5file,
                                                     end_move,
@@ -211,9 +211,9 @@ class CustomDatasetOne(Dataset):
                 is_black_winner=isBlackWinner(game_log[1][-1],last_board_state)
                 for sm_idx in range(30):
                     if is_black_winner:
-                        end_move=2*sm_idx
-                    else:
                         end_move=2*sm_idx+1
+                    else:
+                        end_move=2*sm_idx
                         
                     if end_move+1 >= self.len_samples:
                         features=game_log[0][end_move-self.len_samples+1:
@@ -247,9 +247,9 @@ class CustomDatasetOne(Dataset):
                 is_black_winner=isBlackWinner(game_log[1][-1],last_board_state)
                 for sm_idx in range(30):
                     if is_black_winner:
-                        end_move=2*sm_idx
-                    else:
                         end_move=2*sm_idx+1
+                    else:
+                        end_move=2*sm_idx
                     self.samples[idx]=SampleManager(gm_name,
                                                     self.h5file,
                                                     end_move,

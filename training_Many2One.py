@@ -41,7 +41,8 @@ devSet = DataLoader(ds_dev, batch_size=dataset_conf['batch_size'])
 
 conf={}
 conf["board_size"]=BOARD_SIZE
-conf["path_save"]="save_models"
+version="v1"   # <-- A CHANGER à chaque nouvelle version du modèle (v2, v3, ...)
+conf["path_save"]="models/LSTM_"+version   # un dossier par version : tous les .pt y restent ; JSON dans experiments/
 conf['epoch']=200
 conf["earlyStopping"]=20
 conf["len_inpout_seq"]=len_samples

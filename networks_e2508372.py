@@ -7,10 +7,49 @@ from tqdm import tqdm
 import numpy as np
 import os
 import time
+import json
+import glob
+from datetime import datetime
 
 
 def loss_fnc(predictions, targets):
     return nn.CrossEntropyLoss()(input=predictions,target=targets)
+
+
+def log_experiment(model, optimizer, train_loader, num_epoch, best_epoch, hist, json_dir="experiments"):
+    """Suivi : écrit experiments/<MODELE>_<version>.json pour la version qui vient d'être entraînée.
+    Le nom vient du dossier de sauvegarde, ex. models/MLP_v1 -> experiments/MLP_v1.json."""
+    exp_id = os.path.basename(os.path.normpath(model.path_save))
+    i = best_epoch - 1
+    saved = sorted(int(os.path.basename(f)[6:-3]) for f in glob.glob(os.path.join(model.path_save, "model_*.pt")))
+    entry = {
+        "id": exp_id,
+        "model": exp_id.rsplit("_", 1)[0],
+        "version": exp_id.rsplit("_", 1)[1],
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "status": "terminee",
+        "code": "networks_.py (code du prof, sans correction)",
+        "n_params": sum(p.numel() for p in model.parameters() if p.requires_grad),
+        "optimizer": type(optimizer).__name__,
+        "lr": optimizer.defaults["lr"],
+        "batch_size": train_loader.batch_size,
+        "max_epochs": num_epoch,
+        "early_stopping": model.earlyStopping,
+        "len_samples": model.len_inpout_seq,
+        "epochs_run": len(hist["dev_acc"]),
+        "best_epoch": best_epoch,
+        "best_metrics": {k: v[i] for k, v in hist.items()},
+        "best_model_path": os.path.join(model.path_save, "model_" + str(best_epoch) + ".pt"),
+        "checkpoints_epochs": saved,
+        "history": hist,
+        "legal_move_ratio": None,
+        "win_ratio": None,
+        "test_results": None,
+        "conclusion": None,
+    }
+    os.makedirs(json_dir, exist_ok=True)
+    with open(os.path.join(json_dir, exp_id + ".json"), "w", encoding="utf-8") as f:
+        json.dump(entry, f, indent=2, ensure_ascii=False)
 
 
 class MLP(nn.Module):
@@ -25,7 +64,7 @@ class MLP(nn.Module):
         super(MLP, self).__init__()  
         
         self.board_size=conf["board_size"]
-        self.path_save=conf["path_save"]+"_MLP/"
+        self.path_save=conf["path_save"]
         self.earlyStopping=conf["earlyStopping"]
         self.len_inpout_seq=conf["len_inpout_seq"]
 
@@ -56,12 +95,14 @@ class MLP(nn.Module):
         return F.softmax(outp, dim=-1)
     
     def train_all(self, train, dev, num_epoch, device, optimizer):
-        if not os.path.exists(f"{self.path_save}"):
-            os.mkdir(f"{self.path_save}")
+        os.makedirs(f"{self.path_save}")   # erreur volontaire si la version existe déjà : on n'écrase jamais une version
         best_dev = 0.0
         notchange=0 # to manage earlystopping
         train_acc_list=[]
         dev_acc_list=[]
+        run_loss_list=[]
+        train_loss_list=[]
+        dev_loss_list=[]
         best_state_dict=None
         init_time=time.time()
         for epoch in range(1, num_epoch+1):
@@ -79,6 +120,7 @@ class MLP(nn.Module):
                 loss_batch += loss.item()
             print("epoch : " + str(epoch) + "/" + str(num_epoch) + ' - loss = '+\
                   str(loss_batch/nb_batch))
+            run_loss_list.append(loss_batch/nb_batch)
             last_training=time.time()-start_time
 
             self.eval()
@@ -86,10 +128,12 @@ class MLP(nn.Module):
             train_clas_rep=self.evaluate(train, device)
             acc_train=train_clas_rep["weighted avg"]["recall"]
             train_acc_list.append(acc_train)
+            train_loss_list.append(train_clas_rep["loss"])
 
             dev_clas_rep=self.evaluate(dev, device)
             acc_dev=dev_clas_rep["weighted avg"]["recall"]
             dev_acc_list.append(acc_dev)
+            dev_loss_list.append(dev_clas_rep["loss"])
 
             last_prediction=time.time()-last_training-start_time
 
@@ -121,6 +165,9 @@ class MLP(nn.Module):
         _clas_rep = self.evaluate(dev, device)
         print(f"Recalculing the best DEV: WAcc : {100*_clas_rep['weighted avg']['recall']}%")
 
+        log_experiment(self, optimizer, train, num_epoch, best_epoch,
+                       {"train_loss_running": run_loss_list, "train_loss": train_loss_list, "dev_loss": dev_loss_list,
+                        "train_acc": train_acc_list, "dev_acc": dev_acc_list})
 
         return best_epoch
 
@@ -129,9 +176,11 @@ class MLP(nn.Module):
 
         all_predicts=[]
         all_targets=[]
+        loss_sum=0.0
 
         for data, target,_ in tqdm(test_loader):
             output = self(data.float().to(device))
+            loss_sum += loss_fnc(output, target.float().to(device)).item()*len(target)
             predicted=output.argmax(dim=-1).cpu().detach().numpy()
             target=target.argmax(dim=-1).numpy()
             for i in range(len(predicted)):
@@ -144,6 +193,7 @@ class MLP(nn.Module):
                                       digits=4,
                                       output_dict=True)
         
+        perf_rep["loss"]=loss_sum/len(all_targets)
         return perf_rep
     
     
@@ -159,7 +209,7 @@ class LSTMs(nn.Module):
         super(LSTMs, self).__init__()
         
         self.board_size=conf["board_size"]
-        self.path_save=conf["path_save"]+"_LSTM/"
+        self.path_save=conf["path_save"]
         self.earlyStopping=conf["earlyStopping"]
         self.len_inpout_seq=conf["len_inpout_seq"]
         self.hidden_dim = conf["LSTM_conf"]["hidden_dim"]
@@ -210,12 +260,14 @@ class LSTMs(nn.Module):
         return outp
     
     def train_all(self, train, dev, num_epoch, device, optimizer):
-        if not os.path.exists(f"{self.path_save}"):
-            os.mkdir(f"{self.path_save}")
+        os.makedirs(f"{self.path_save}")   # erreur volontaire si la version existe déjà : on n'écrase jamais une version
         best_dev = 0.0
         notchange=0
         train_acc_list=[]
         dev_acc_list=[]
+        run_loss_list=[]
+        train_loss_list=[]
+        dev_loss_list=[]
         best_state_dict=None
         init_time=time.time()
         for epoch in range(1, num_epoch+1):
@@ -233,6 +285,7 @@ class LSTMs(nn.Module):
                 loss_batch += loss.item()
             print("epoch : " + str(epoch) + "/" + str(num_epoch) + ' - loss = '+\
                   str(loss_batch/nb_batch))
+            run_loss_list.append(loss_batch/nb_batch)
             last_training=time.time()-start_time
 
             self.eval()
@@ -240,10 +293,12 @@ class LSTMs(nn.Module):
             train_clas_rep=self.evaluate(train, device)
             acc_train=train_clas_rep["weighted avg"]["recall"]
             train_acc_list.append(acc_train)
+            train_loss_list.append(train_clas_rep["loss"])
 
             dev_clas_rep=self.evaluate(dev, device)
             acc_dev=dev_clas_rep["weighted avg"]["recall"]
             dev_acc_list.append(acc_dev)
+            dev_loss_list.append(dev_clas_rep["loss"])
 
             last_prediction=time.time()-last_training-start_time
 
@@ -275,6 +330,9 @@ class LSTMs(nn.Module):
         _clas_rep = self.evaluate(dev, device)
         print(f"Recalculing the best DEV: WAcc : {100*_clas_rep['weighted avg']['recall']}%")
 
+        log_experiment(self, optimizer, train, num_epoch, best_epoch,
+                       {"train_loss_running": run_loss_list, "train_loss": train_loss_list, "dev_loss": dev_loss_list,
+                        "train_acc": train_acc_list, "dev_acc": dev_acc_list})
 
         return best_epoch
 
@@ -283,9 +341,11 @@ class LSTMs(nn.Module):
 
         all_predicts=[]
         all_targets=[]
+        loss_sum=0.0
 
         for data, target_array,lengths in tqdm(test_loader):
             output = self(data.float().to(device))
+            loss_sum += loss_fnc(output, target_array.float().to(device)).item()*len(target_array)
             predicted=output.argmax(dim=-1).cpu().clone().detach().numpy()
             target=target_array.argmax(dim=-1).numpy()
             for i in range(len(predicted)):
@@ -298,6 +358,7 @@ class LSTMs(nn.Module):
                                       digits=4,
                                       output_dict=True)
         
+        perf_rep["loss"]=loss_sum/len(all_targets)
         return perf_rep
             
 

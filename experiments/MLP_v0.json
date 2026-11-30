@@ -1,0 +1,27 @@
+{
+  "status": "terminee",
+  "code": "code du prof, sans correction (entraînement d'origine)",
+  "optimizer": "Adam",
+  "batch_size": 1000,
+  "max_epochs": 200,
+  "early_stopping": 20,
+  "history": null,
+  "legal_move_ratio": null,
+  "win_ratio": null,
+  "test_results": null,
+  "id": "MLP_v0",
+  "model": "MLP",
+  "version": "v0",
+  "n_params": 33088,
+  "lr": 0.001,
+  "len_samples": 1,
+  "best_epoch": 186,
+  "best_metrics": {
+    "train_acc": 0.1729,
+    "train_loss": 4.0127,
+    "dev_acc": 0.154,
+    "dev_loss": 4.0313
+  },
+  "best_model_path": "models/MLP_v0/model_186.pt",
+  "conclusion": "Baseline du prof. Chiffres recalculés avec eval_avant.py sur le .pt (train 180030 / dev 30000 échantillons) ; courbes par époque non enregistrées. Loss avec double softmax (A2)."
+}
