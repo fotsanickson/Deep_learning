@@ -89,10 +89,10 @@ class MLP(nn.Module):
             seq=torch.flatten(seq, start_dim=1)
         else:
             seq=torch.flatten(seq, start_dim=0)
-        x = self.lin1(seq)
-        x = self.lin2(x)
+        x = F.relu(self.lin1(seq))
+        x = F.relu(self.lin2(x))
         outp = self.lin3(x)
-        return F.softmax(outp, dim=-1)
+        return outp
     
     def train_all(self, train, dev, num_epoch, device, optimizer):
         os.makedirs(f"{self.path_save}")   # erreur volontaire si la version existe déjà : on n'écrase jamais une version
@@ -223,7 +223,7 @@ class LSTMs(nn.Module):
         #2nd option: using output seauence
         self.hidden2output = nn.Linear(self.hidden_dim, self.board_size*self.board_size)
         
-        self.dropout = nn.Dropout(p=0.1)
+        self.dropout = nn.Dropout(p=0.3)
 
     def forward(self, seq):
         """
@@ -250,12 +250,12 @@ class LSTMs(nn.Module):
         #(lstm_out[:,-1,:] pass only last vector of output sequence)
         if len(seq.shape)>2: # to manage the batch of sample
             # Training phase where input is batch of seq
-            outp = self.hidden2output(lstm_out[:,-1,:])
-            outp = F.softmax(outp, dim=1).squeeze()
+            outp = self.hidden2output(self.dropout(lstm_out[:,-1,:]))
+            outp = outp.squeeze()
         else:
             # Prediction phase where input is a single seq
             outp = self.hidden2output(lstm_out[-1,:])
-            outp = F.softmax(outp, dim=-1).squeeze()
+            outp = outp.squeeze()
         
         return outp
     
