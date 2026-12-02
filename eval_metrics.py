@@ -3,6 +3,7 @@ legal move ratio, top-2. Ne modifie ni networks_.py ni les scripts d'entraîneme
 
     python3 eval_metrics.py models/MLP_v3/model_157.pt ../dataset/othello_games.h5
     python3 eval_metrics.py models/LSTM_v4/model_11.pt ../dataset/othello_games.h5
+    python3 eval_metrics.py models/CNN_v2/model_110.pt ../dataset/othello_games.h5 test.txt   (test final)
 
 A lancer depuis le dossier du projet (data.py, utile.py, dev.txt à côté).
 Si experiments/<MODELE>_<version>.json existe, y écrit legal_move_ratio et dev_metrics.
@@ -58,6 +59,7 @@ def main():
     from data import CustomDatasetOne, CustomDatasetMany
 
     pt, h5 = sys.argv[1], sys.argv[2]
+    split = sys.argv[3] if len(sys.argv) > 3 else "dev.txt"        # "test.txt" pour l'évaluation finale
     exp_id = os.path.basename(os.path.dirname(pt))                 # ex. MLP_v3
     if exp_id.endswith("_v0"):
         print("ATTENTION : v0 = perspective inversée, les métriques de légalité ne sont pas interprétables.")
@@ -66,7 +68,7 @@ def main():
     model.eval()
     L = int(model.len_inpout_seq)
     Dataset = CustomDatasetOne if L == 1 else CustomDatasetMany   # MLP et CNN : L=1 ; LSTM et CNN-LSTM : L=5
-    conf = {"filelist": "dev.txt", "len_samples": L, "path_dataset": h5, "batch_size": 1000}
+    conf = {"filelist": split, "len_samples": L, "path_dataset": h5, "batch_size": 1000}
     loader = DataLoader(Dataset(conf, load_data_once4all=True), batch_size=1000)
 
     outs, ys, boards = [], [], []
@@ -83,8 +85,11 @@ def main():
     path = os.path.join("experiments", exp_id + ".json")
     if os.path.exists(path):
         d = json.load(open(path, encoding="utf-8"))
-        d["legal_move_ratio"] = res["legal_move_ratio"]
-        d["dev_metrics"] = {"checkpoint": pt, **res}
+        if split == "test.txt":
+            d["test_results"] = {"checkpoint": pt, **res}          # évaluation finale (une seule fois)
+        else:
+            d["legal_move_ratio"] = res["legal_move_ratio"]
+            d["dev_metrics"] = {"checkpoint": pt, **res}
         json.dump(d, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
         print("->", path, "mis à jour")
 

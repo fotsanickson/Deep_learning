@@ -188,6 +188,25 @@ for g in [0,1]:
     else:
         print(f"Draw")
 
+    # --- suivi (ajout) : une ligne par partie dans versus_results.csv ---
+    import csv, datetime
+    total = int(np.sum(board_stat))
+    a, b = sys.argv[1], sys.argv[2]                      # modèle A, modèle B
+    color_a = "black" if g else "white"                  # g=1 : A est player1 (noir) ; g=0 : A est player2 (blanc)
+    if total == 0:
+        winner = "draw"
+    else:
+        black_wins = total < 0
+        winner = "A" if (black_wins == bool(g)) else "B"
+    new_file = not os.path.exists("versus_results.csv")
+    with open("versus_results.csv", "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if new_file:
+            w.writerow(["date", "model_a", "model_b", "round", "color_a", "winner",
+                        "black_stones", "white_stones", "moves_log"])
+        w.writerow([datetime.datetime.now().isoformat(timespec="seconds"), a, b, g, color_a, winner,
+                    int((board_stat == -1).sum()), int((board_stat == 1).sum()), moves_log])
+
     #save game log in gif file
     fig,ax = plt.subplots()
     ims = []
